@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Weather App — REST API Project</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #ffffff;
+    }
+
+    .weather-card {
+      width: 100%;
+      max-width: 420px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      padding: 32px 28px;
+      border-radius: 24px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      transition: background 0.4s ease;
+    }
+
+    .weather-card.rain {
+      background: linear-gradient(135deg, #334155, #475569);
+    }
+
+    .weather-card.clear {
+      background: linear-gradient(135deg, #ea580c, #facc15);
+    }
+
+    .weather-card.clouds {
+      background: linear-gradient(135deg, #475569, #64748b);
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 12px 18px;
+      border: none;
+      outline: none;
+      border-radius: 30px;
+      font-size: 1rem;
+      color: #0f172a;
+    }
+
+    .search-box button {
+      width: 46px;
+      height: 46px;
+      border: none;
+      border-radius: 50%;
+      background: #ffffff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .search-box button:hover {
+      transform: scale(1.06);
+    }
+
+    .error-msg {
+      color: #fee2e2;
+      background: rgba(220, 38, 38, 0.4);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+      margin-bottom: 14px;
+    }
+
+    .loading-msg {
+      font-size: 0.95rem;
+      display: none;
+      margin-bottom: 14px;
+    }
+
+    .weather-emoji {
+      font-size: 4.5rem;
+      margin: 10px 0;
+      line-height: 1;
+    }
+
+    .temp {
+      font-size: 3.4rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .city {
+      font-size: 1.6rem;
+      font-weight: 500;
+      margin-top: 6px;
+    }
+
+    .condition {
+      font-size: 1.05rem;
+      text-transform: capitalize;
+      opacity: 0.95;
+      margin-top: 4px;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 28px;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 16px;
+      border-radius: 16px;
+    }
+
+    .detail-box span {
+      display: block;
+      font-size: 0.85rem;
+      opacity: 0.9;
+      margin-bottom: 4px;
+    }
+
+    .detail-box strong {
+      font-size: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="weather-card" id="weather-card">
+    <div class="search-box">
+      <input type="text" id="city-input" placeholder="Enter city name (e.g. New Delhi)" autocomplete="off">
+      <button id="search-btn" aria-label="Search">🔍</button>
+    </div>
+
+    <p class="error-msg" id="error-msg"></p>
+    <p class="loading-msg" id="loading-msg">Fetching live weather...</p>
+
+    <div class="weather-info" id="weather-info">
+      <div class="weather-emoji" id="weather-emoji">☀️</div>
+      <h1 class="temp" id="temp">--°C</h1>
+      <h2 class="city" id="city">City Name</h2>
+      <p class="condition" id="condition">--</p>
+
+      <div class="details">
+        <div class="detail-box">
+          <span>💧 Humidity</span>
+          <strong id="humidity">--%</strong>
+        </div>
+        <div class="detail-box">
+          <span>💨 Wind Speed</span>
+          <strong id="wind">-- km/h</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cityInput = document.getElementById('city-input');
+    const searchBtn = document.getElementById('search-btn');
+    const weatherCard = document.getElementById('weather-card');
+    const weatherInfo = document.getElementById('weather-info');
+    const errorMsg = document.getElementById('error-msg');
+    const loadingMsg = document.getElementById('loading-msg');
+
+    function getWeatherDetails(code) {
+      if (code === 0) return { text: 'Clear Sky', icon: '☀️', theme: 'clear' };
+      if (code <= 3) return { text: 'Partly Cloudy', icon: '⛅', theme: 'clouds' };
+      if (code <= 48) return { text: 'Foggy / Mist', icon: '🌫️', theme: 'clouds' };
+      if (code <= 67) return { text: 'Rainy', icon: '🌧️', theme: 'rain' };
+      if (code <= 77) return { text: 'Snowfall', icon: '❄️', theme: 'clouds' };
+      return { text: 'Thunderstorm', icon: '⛈️', theme: 'rain' };
+    }
+
+    async function checkWeather(city) {
+      if (!city.trim()) return;
+
+      errorMsg.style.display = 'none';
+      loadingMsg.style.display = 'block';
+
+      try {
+        // 1. Geocoding API (City se Latitude/Longitude)
+        const geoUrl = new URL('https://open-meteo.com');
+        geoUrl.hostname = 'geocoding-api.' + geoUrl.hostname;
+        geoUrl.pathname = '/v1/search';
+        geoUrl.searchParams.set('name', city.trim());
+        geoUrl.searchParams.set('count', '1');
+        geoUrl.searchParams.set('language', 'en');
+        geoUrl.searchParams.set('format', 'json');
+
+        const geoRes = await fetch(geoUrl.toString());
+        const geoData = await geoRes.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+          throw new Error('City not found. Please check spelling.');
+        }
+
+        const { latitude, longitude, name, country } = geoData.results[0];
+
+        // 2. Forecast API (Live Temperature, Humidity, Wind)
+        const weatherUrl = new URL('https://open-meteo.com');
+        weatherUrl.hostname = 'api.' + weatherUrl.hostname;
+        weatherUrl.pathname = '/v1/forecast';
+        weatherUrl.searchParams.set('latitude', latitude);
+        weatherUrl.searchParams.set('longitude', longitude);
+        weatherUrl.searchParams.set('current', 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m');
+
+        const weatherRes = await fetch(weatherUrl.toString());
+        const weatherData = await weatherRes.json();
+        const current = weatherData.current;
+
+        const details = getWeatherDetails(current.weather_code);
+
+        // Update UI
+        document.getElementById('city').textContent = name + ', ' + country;
+        document.getElementById('temp').textContent = Math.round(current.temperature_2m) + '°C';
+        document.getElementById('weather-emoji').textContent = details.icon;
+        document.getElementById('condition').textContent = details.text;
+        document.getElementById('humidity').textContent = current.relative_humidity_2m + '%';
+        document.getElementById('wind').textContent = Math.round(current.wind_speed_10m) + ' km/h';
+
+        weatherCard.className = 'weather-card';
+        if (details.theme) weatherCard.classList.add(details.theme);
+
+        weatherInfo.style.display = 'block';
+      } catch (err) {
+        errorMsg.textContent = err.message;
+        errorMsg.style.display = 'block';
+        weatherInfo.style.display = 'none';
+      } finally {
+        loadingMsg.style.display = 'none';
+      }
+    }
+
+    searchBtn.addEventListener('click', () => checkWeather(cityInput.value));
+    cityInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') checkWeather(cityInput.value);
+    });
+
+    // Default City on Load
+    checkWeather('New Delhi');
+  </script>
+</body>
+</html>
