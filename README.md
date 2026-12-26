@@ -2,7 +2,7 @@
 
 A clean, responsive real-time weather web application built using **HTML, CSS, and Vanilla JavaScript**. It fetches live meteorological data for any city worldwide using the **Open-Meteo Geocoding & Forecast REST APIs**—with zero API key requirements.
 
-🔗 **Live Demo:** [View Live App](YOUR_LIVE_SITE_LINK)
+🔗 **Live Demo:** [)
 
 ---
 
